@@ -1,0 +1,75 @@
+version: "3.8"
+
+services:
+
+  # ---- Website ----
+  website:
+    build: .
+    container_name: techsphere-website
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+    networks:
+      - devops-net
+
+  # ---- Jenkins (CI/CD) ----
+  jenkins:
+    image: jenkins/jenkins:lts
+    container_name: jenkins
+    privileged: true
+    user: root
+    ports:
+      - "8081:8080"
+      - "50000:50000"
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - devops-net
+    restart: unless-stopped
+
+  # ---- Graphite (metrics storage) ----
+  graphite:
+    image: graphiteapp/graphite-statsd
+    container_name: graphite
+    ports:
+      - "8082:80"
+      - "2003:2003"
+      - "2004:2004"
+      - "8125:8125/udp"
+    networks:
+      - devops-net
+    restart: unless-stopped
+
+  # ---- Grafana (dashboards) ----
+  grafana:
+    image: grafana/grafana
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    depends_on:
+      - graphite
+    networks:
+      - devops-net
+    restart: unless-stopped
+
+  # ---- Nagios (availability monitoring) ----
+  nagios:
+    image: jasonrivers/nagios:latest
+    container_name: nagios
+    ports:
+      - "8083:80"
+    volumes:
+      - ./monitoring/nagios/conf.d:/opt/nagios/etc/conf.d
+    networks:
+      - devops-net
+    restart: unless-stopped
+
+volumes:
+  jenkins_home:
+
+networks:
+  devops-net:
+    driver: bridge
